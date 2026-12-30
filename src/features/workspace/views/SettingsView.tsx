@@ -12,6 +12,8 @@ import {
   Tag,
   Plus,
   Trash2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { Button, Badge, Input } from '../../../components/ui';
 import {
@@ -19,36 +21,71 @@ import {
   CATEGORY_COLOR_OPTIONS,
   type UserCategory,
 } from '../../../data/categories';
+import { useDailyGoalPlugin } from '../../../lib/pluginPreferences';
 
-export type AccentCandidate = 'blue' | 'indigo' | 'green';
+export type AccentCandidate = 'blue' | 'indigo' | 'green' | 'ocean' | 'obsidian';
+
+const VALID_ACCENT_IDS = new Set<AccentCandidate>(['blue', 'indigo', 'green', 'ocean', 'obsidian']);
 
 export const ACCENTS: {
   id: AccentCandidate;
   name: string;
+  mode: 'Light' | 'Dark';
   hex: string;
   bgHex: string;
+  canvasHex: string;
+  surfaceHex: string;
   desc: string;
 }[] = [
   {
     id: 'blue',
-    name: 'Cobalt Blue',
-    hex: '#305fdd',
-    bgHex: '#eef3ff',
-    desc: 'Crisp, direct, and classic productivity tone. Ideal for clean modern workspaces.',
+    name: 'Chartreuse Sage',
+    mode: 'Light',
+    hex: '#cef66c',
+    bgHex: '#dff2b1',
+    canvasHex: '#f7f8f2',
+    surfaceHex: '#ffffff',
+    desc: 'Sunlit ivory-sage canvas, crisp white cards, matcha hero, and chartreuse CTAs.',
   },
   {
     id: 'indigo',
-    name: 'Deep Indigo',
-    hex: '#4338ca',
-    bgHex: '#eef2ff',
-    desc: 'Warm, refined, professional software tone. Higher contrast against white surfaces.',
+    name: 'Midnight Lavender',
+    mode: 'Light',
+    hex: '#cfc6ff',
+    bgHex: '#dfd9fe',
+    canvasHex: '#f1eff8',
+    surfaceHex: '#fdfcff',
+    desc: 'Cool twilight-mist canvas, violet hero wash, and butter-cream focus card.',
   },
   {
     id: 'green',
-    name: 'Forest Green',
-    hex: '#247a56',
-    bgHex: '#eaf6f0',
-    desc: 'Calm, grounded, organic focus. Emphasizes steady progress and low-anxiety execution.',
+    name: 'Terracotta Linen',
+    mode: 'Light',
+    hex: '#ffc799',
+    bgHex: '#f9e1ca',
+    canvasHex: '#f8f2e9',
+    surfaceHex: '#fffdf9',
+    desc: 'Warm biscuit-linen ground, espresso ink, clay hero, and dusty sage accents.',
+  },
+  {
+    id: 'ocean',
+    name: 'Coastal Mist',
+    mode: 'Light',
+    hex: '#92eae1',
+    bgHex: '#d0f2ee',
+    canvasHex: '#edf5f5',
+    surfaceHex: '#fbffff',
+    desc: 'Airy Scandinavian sea-glass ground, deep slate ink, and lagoon-aqua accents.',
+  },
+  {
+    id: 'obsidian',
+    name: 'Forest Night',
+    mode: 'Dark',
+    hex: '#c8f366',
+    bgHex: '#202e1a',
+    canvasHex: '#111510',
+    surfaceHex: '#1b2219',
+    desc: 'Calm botanical dark mode with pine-charcoal surfaces and luminous lime accents.',
   },
 ];
 
@@ -127,20 +164,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [activeAccent, setActiveAccent] = useState<AccentCandidate>(() => {
     try {
       const saved = localStorage.getItem('vido_accent') as AccentCandidate;
-      if (saved && (saved === 'blue' || saved === 'indigo' || saved === 'green')) {
+      if (saved && VALID_ACCENT_IDS.has(saved)) {
         return saved;
       }
     } catch {
       // ignore
     }
-    return (document.documentElement.getAttribute('data-accent') as AccentCandidate) || 'blue';
+    const attr = document.documentElement.getAttribute('data-accent') as AccentCandidate;
+    return attr && VALID_ACCENT_IDS.has(attr) ? attr : 'blue';
   });
 
   // Profile state
   const [displayName, setDisplayName] = useState(user?.name || 'Demo User');
   const [profileSaved, setProfileSaved] = useState(false);
 
-  // Preference state
+  // Preference & Plugin state
+  const dailyGoal = useDailyGoalPlugin();
   const [defaultCategory, setDefaultCategory] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('vido_pref_category');
@@ -231,7 +270,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleResetDemoData = () => {
     if (window.confirm('Reset all demo tasks back to original template values?')) {
       try {
-        localStorage.removeItem('vido_live_workspace_tasks');
+        localStorage.removeItem('vido-demo-calendar-v1');
+        localStorage.removeItem('vido-demo-planning-targets-v1');
         localStorage.removeItem('vido-demo-custom-categories-v1');
       } catch {}
       setResetNotice(true);
@@ -370,78 +410,160 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <h2 id="theme-settings-heading" className="text-2xl font-bold tracking-tight text-[var(--ink)]">
                   Appearance & Themes
                 </h2>
-                <p className="text-sm text-[var(--muted)] mt-1">
-                  Select an accent color palette. The selected theme applies instantly across all buttons, badges, and active navigation indicators.
+                  <p className="text-sm text-[var(--muted)] mt-1">
+                  Pick a complete color world — transforms the canvas, sidebar, cards, text, hero wash, and buttons together.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {ACCENTS.map((accent) => {
-                  const isSelected = activeAccent === accent.id;
+              {/* Theme Option Groups: Light & Dark */}
+              <div className="space-y-6">
+                {([
+                  { mode: 'Light' as const, label: 'Light Themes', Icon: Sun, desc: 'Bright, airy surfaces for daytime focus.' },
+                  { mode: 'Dark' as const, label: 'Dark Themes', Icon: Moon, desc: 'Low-glare surfaces for comfortable evening focus.' },
+                ]).map(({ mode, label, Icon, desc }) => {
+                  const group = ACCENTS.filter((accent) => accent.mode === mode);
                   return (
-                    <div
-                      key={accent.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={isSelected}
-                      onClick={() => handleSelectAccent(accent.id)}
-                      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectAccent(accent.id)}
-                      className={`p-5 rounded-2xl border bg-[var(--surface)] cursor-pointer transition-all ${
-                        isSelected
-                          ? 'border-[var(--accent)] ring-2 ring-[var(--accent)] shadow-md'
-                          : 'border-[var(--line)] hover:border-gray-300 hover:shadow-xs'
-                      }`}
-                      data-testid={`accent-card-${accent.id}`}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className="w-5 h-5 rounded-full border border-black/10 shrink-0"
-                            style={{ backgroundColor: accent.hex }}
-                          />
-                          <span className="font-bold text-base text-[var(--ink)]">{accent.name}</span>
-                        </div>
-                        {isSelected ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-0.5 rounded-full">
-                            <Check className="w-3.5 h-3.5" /> Active
+                    <div key={mode} className="space-y-3" data-testid={`theme-group-${mode.toLowerCase()}`}>
+                      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--line)]">
+                        <div className="flex items-center gap-2">
+                          <Icon className="w-4 h-4 text-[var(--muted)]" aria-hidden="true" />
+                          <h3 className="text-sm font-bold text-[var(--ink)]">{label}</h3>
+                          <span className="text-[11px] text-[var(--faint)] hidden sm:inline">
+                            {desc}
                           </span>
-                        ) : (
-                          <span className="text-xs text-[var(--faint)] font-mono uppercase">Select</span>
-                        )}
+                        </div>
+                        <span className="text-[11px] font-mono text-[var(--faint)] shrink-0">
+                          {group.length} {group.length === 1 ? 'theme' : 'themes'}
+                        </span>
                       </div>
-                      <p className="text-xs text-[var(--muted)] mb-4 leading-relaxed">{accent.desc}</p>
-                      <div className="flex items-center justify-between text-xs font-mono text-[var(--faint)] border-t border-[var(--line)] pt-3">
-                        <span>Hex {accent.hex}</span>
-                        <span
-                          className="w-12 h-3 rounded-full"
-                          style={{ backgroundColor: accent.bgHex }}
-                          title={`Background soft: ${accent.bgHex}`}
-                        />
+
+                      <div className="space-y-3">
+                        {group.map((accent) => {
+                          const isSelected = activeAccent === accent.id;
+                          return (
+                            <div
+                              key={accent.id}
+                              role="button"
+                              tabIndex={0}
+                              aria-pressed={isSelected}
+                              onClick={() => handleSelectAccent(accent.id)}
+                              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleSelectAccent(accent.id)}
+                              className={`p-4 sm:p-5 rounded-2xl border bg-[var(--surface)] cursor-pointer transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                                isSelected
+                                  ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30 bg-[var(--accent-soft)]/20 shadow-xs'
+                                  : 'border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--canvas)]/50 hover:shadow-2xs'
+                              }`}
+                              data-testid={`accent-card-${accent.id}`}
+                            >
+                              {/* Left: Swatch Icon & Details */}
+                              <div className="flex items-center gap-3.5 min-w-0">
+                                <span
+                                  className="w-11 h-11 rounded-xl border border-black/10 shrink-0 shadow-2xs flex items-center justify-center transition-transform"
+                                  style={{ backgroundColor: accent.hex }}
+                                >
+                                  {isSelected && <Check className="w-5 h-5 text-[var(--accent-ink)]" />}
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="font-bold text-base text-[var(--ink)]">{accent.name}</span>
+                                  <p className="text-xs sm:text-sm text-[var(--muted)] mt-1 leading-relaxed">
+                                    {accent.desc}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Right: Full 4-tone Color World Preview & Action Badge */}
+                              <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                                <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-[var(--canvas)] border border-[var(--line)]">
+                                  <span
+                                    className="w-5 h-5 rounded-md border border-black/15"
+                                    style={{ backgroundColor: accent.canvasHex }}
+                                    title={`Canvas: ${accent.canvasHex}`}
+                                  />
+                                  <span
+                                    className="w-5 h-5 rounded-md border border-black/15"
+                                    style={{ backgroundColor: accent.surfaceHex }}
+                                    title={`Card: ${accent.surfaceHex}`}
+                                  />
+                                  <span
+                                    className="w-5 h-5 rounded-md border border-black/15"
+                                    style={{ backgroundColor: accent.bgHex }}
+                                    title={`Hero: ${accent.bgHex}`}
+                                  />
+                                  <span
+                                    className="w-5 h-5 rounded-md border border-black/15"
+                                    style={{ backgroundColor: accent.hex }}
+                                    title={`Accent: ${accent.hex}`}
+                                  />
+                                </div>
+
+                                {isSelected ? (
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1.5 rounded-full border border-[var(--accent)]/30 shadow-2xs shrink-0">
+                                    <Check className="w-4 h-4" /> Active
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center text-xs font-semibold text-[var(--muted)] px-3.5 py-1.5 rounded-full border border-[var(--line)] hover:border-[var(--ink)]/30 hover:text-[var(--ink)] transition-colors shrink-0">
+                                    Select
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Live Theme Preview */}
-              <div className="p-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-[var(--accent)]" /> Live Theme Preview
-                  </span>
-                  <Badge variant="accent">Previewing: {activeAccent.toUpperCase()}</Badge>
+              {/* Live Theme Preview Showcase */}
+              <div className="p-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] space-y-4 shadow-2xs">
+                <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-[var(--accent)]" />
+                    <div>
+                      <h3 className="text-base font-bold text-[var(--ink)]">Live Theme Preview</h3>
+                      <p className="text-xs text-[var(--muted)]">
+                        Real-time demonstration of how the selected palette styles workspace components
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="accent" className="px-3 py-1 text-xs font-bold">
+                    Previewing: {ACCENTS.find((a) => a.id === activeAccent)?.name || activeAccent}
+                  </Badge>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Button variant="primary" size="md">
-                    Primary Button
+
+                {/* Simulated Task Component */}
+                <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--canvas)] flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-6 h-6 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Check className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--ink)] truncate">
+                        Deliver quarterly strategic roadmap & deliverables
+                      </p>
+                      <p className="text-xs text-[var(--muted)] mt-0.5">
+                        Due today · 17:00 · <span className="font-semibold text-[var(--accent)]">High Priority</span>
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30 shrink-0">
+                    Work Project
+                  </span>
+                </div>
+
+                {/* Simulated Controls */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button variant="primary" size="md" className="px-5 font-semibold">
+                    <Plus className="w-4 h-4 mr-1.5" /> Primary Button
                   </Button>
-                  <Button variant="secondary" size="md">
+                  <Button variant="secondary" size="md" className="px-5 font-semibold">
                     Secondary Button
                   </Button>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30">
+                  <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30 shadow-2xs">
                     Interactive Tag
                   </span>
-                  <span className="text-sm font-semibold text-[var(--accent)] underline cursor-pointer">
+                  <span className="text-sm font-semibold text-[var(--accent)] underline hover:opacity-80 transition-opacity cursor-pointer">
                     Accent Hyperlink
                   </span>
                 </div>
@@ -552,7 +674,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                       <div className="flex items-center gap-2 shrink-0">
                         {cat.isCustom ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-indigo-500/10 text-indigo-700 border border-indigo-500/20">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/25">
                             Personalized
                           </span>
                         ) : (
@@ -566,7 +688,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             type="button"
                             aria-label={`Delete ${cat.name} category`}
                             onClick={() => handleDeleteCustomCategory(cat.id, cat.name)}
-                            className="p-1.5 text-[var(--muted)] hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                            className="p-1.5 text-[var(--muted)] hover:text-[var(--red)] rounded-lg hover:bg-[var(--red-soft)] transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -658,6 +780,69 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </Button>
                 </div>
               </form>
+
+              {/* Optional Plugins */}
+              <div className="p-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] space-y-4">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[var(--ink)]">
+                    Optional Plugins
+                  </h3>
+                  <p className="text-xs text-[var(--muted)] mt-0.5">
+                    Enable lightweight extras only when you want them on your dashboard.
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-[var(--line)] space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[var(--ink)]">Daily Goal</p>
+                      <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
+                        Show a daily completion target and progress bar inside the Your momentum panel on the Dashboard.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={dailyGoal.enabled}
+                      aria-label="Enable Daily Goal plugin"
+                      onClick={() => dailyGoal.setEnabled(!dailyGoal.enabled)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                        dailyGoal.enabled
+                          ? 'bg-[var(--lime)] border-[var(--accent)]/40'
+                          : 'bg-[var(--rail)] border-[var(--line-strong)]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                          dailyGoal.enabled
+                            ? 'translate-x-6 bg-[var(--lime-ink)]'
+                            : 'translate-x-1 bg-[var(--muted)]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {dailyGoal.enabled && (
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <label
+                        htmlFor="plugin-daily-goal-target"
+                        className="text-xs font-semibold text-[var(--muted)]"
+                      >
+                        Daily target (tasks)
+                      </label>
+                      <input
+                        id="plugin-daily-goal-target"
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={dailyGoal.target}
+                        onChange={(e) => dailyGoal.setTarget(Number(e.target.value))}
+                        className="w-20 px-3 py-1.5 text-sm font-semibold tabular-nums bg-[var(--input-bg)] text-[var(--ink)] border border-[var(--line)] rounded-[9px] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
             </section>
           )}
 
@@ -713,7 +898,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       variant="secondary"
                       size="md"
                       onClick={onSignOut}
-                      className="text-red-600 border-red-200 hover:bg-red-50 shrink-0"
+                      className="text-[var(--red)] border-[var(--red)]/30 hover:bg-[var(--red-soft)] shrink-0"
                     >
                       <LogOut className="w-4 h-4 mr-1.5" /> Sign Out
                     </Button>

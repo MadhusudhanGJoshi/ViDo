@@ -62,14 +62,16 @@ Before sign-in, users see a complete landing page containing:
 ### Authentication and Storage
 
 - Google sign-in only
-- Supabase Auth for identity
-- Supabase PostgreSQL for persistent task storage
-- Row-Level Security must enforce task ownership
+- Firebase Authentication for identity (local Auth emulator in development)
+- The NestJS backend in `server/` stores tasks, calendar events, custom categories, and planning targets through Prisma (SQLite locally, PostgreSQL in production)
+- Every `/api/user/*` request must verify the Firebase ID token and scope reads and writes to that user's `userId`
 - Private tasks come before shared tasks
 - The signed-in dashboard may display the user’s Google name and profile photo
 - Email should remain less prominent in account settings
 
-Do not expose a Supabase service-role key or any backend secret in frontend code.
+The original plan used Supabase Auth and PostgreSQL with Row-Level Security. The project has since moved to Firebase Authentication and the NestJS backend. Supabase remains only as an optional team repository adapter.
+
+Do not expose a Supabase service-role key, database URL, or any backend secret in frontend code.
 
 ## Initial Task Model
 
@@ -100,11 +102,11 @@ There is no percentage progress tracker in the initial build.
 - Allow reopening after confirmation.
 - Reopening clears the completion timestamp and recalculates deadline state.
 
-### Removal
+### Removal & Archived Tasks (Parked)
 
-- Archive is the normal reversible cleanup action.
-- Permanent deletion is a separate secondary action.
-- Permanent deletion requires clear confirmation.
+- Permanent deletion is soft-deleted with a **10-second Undo recovery window** (`UNDO_WINDOW_MS = 10_000`) enforced atomically in the backend.
+- **Archived tasks concept**: Hide finished or deferred tasks from daily lists, calendar, and analytics *without* deleting their notes or history.
+- **Current status**: The **Archived** sidebar link is intentionally hidden for now because there is no Archive/Unarchive button in the UI yet. The `/archived` route, sample fixtures (`isArchived`), and backend `state: 'archived'` support remain intact so the feature can be restored later by adding an Archive/Unarchive action and mapping `state: 'archived'` ↔ `isArchived`.
 
 ### Derived Views
 
@@ -115,7 +117,7 @@ Tasks have only Active and Completed states. Views are calculated from task data
 - Upcoming
 - Needs Attention
 - Completed
-- Archived
+- Archived *(parked: hidden from sidebar navigation while route/backend support remain intact)*
 
 The desktop application uses a persistent left sidebar for these views. The top bar is reserved for search, filters, and account controls.
 
